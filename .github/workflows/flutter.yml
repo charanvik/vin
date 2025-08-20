@@ -17,12 +17,12 @@ jobs:
       uses: actions/setup-java@v4
       with:
         distribution: 'zulu'
-        java-version: '17'  # Updated for compatibility
+        java-version: '17'
     
     - name: Setup Flutter
       uses: subosito/flutter-action@v2
       with:
-        flutter-version: '3.24.0'  # Compatible with SDK >=3.4.3
+        flutter-version: '3.24.0'
         channel: 'stable'
     
     - name: Create assets directory
@@ -32,7 +32,6 @@ jobs:
       run: |
         if [ ! -f assets/icon.png ]; then
           echo "Creating dummy icon file for build process"
-          # Create a 1x1 transparent PNG as placeholder
           echo "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==" | base64 -d > assets/icon.png
         fi
     
@@ -51,11 +50,6 @@ jobs:
     - name: Build APK
       run: flutter build apk --release --verbose
     
-    # Skip iOS build on Ubuntu (requires macOS)
-    # - name: Build iOS (if needed)
-    #   run: flutter build ios --release --no-codesign
-    #   if: runner.os == 'macOS'
-    
     - name: Build Web
       run: flutter build web --release
     
@@ -71,10 +65,9 @@ jobs:
         name: web-build
         path: build/web/
 
-  # Optional: Build for iOS (requires macOS runner)
   build-ios:
     runs-on: macos-latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'  # Only on main branch pushes
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     
     steps:
     - uses: actions/checkout@v4
@@ -112,6 +105,8 @@ jobs:
       with:
         name: ios-build
         path: build/ios/iphoneos/
+
+  deploy-web:
     needs: build
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
