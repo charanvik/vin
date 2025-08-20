@@ -1,0 +1,130 @@
+name: Firefly Flutter CI/CD
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Setup Java
+      uses: actions/setup-java@v4
+      with:
+        distribution: 'zulu'
+        java-version: '17'  # Updated for compatibility
+    
+    - name: Setup Flutter
+      uses: subosito/flutter-action@v2
+      with:
+        flutter-version: '3.24.0'  # Compatible with SDK >=3.4.3
+        channel: 'stable'
+    
+    - name: Create assets directory
+      run: mkdir -p assets
+    
+    - name: Create dummy icon (if not exists)
+      run: |
+        if [ ! -f assets/icon.png ]; then
+          echo "Creating dummy icon file for build process"
+          # Create a 1x1 transparent PNG as placeholder
+          echo "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==" | base64 -d > assets/icon.png
+        fi
+    
+    - name: Install dependencies
+      run: flutter pub get
+    
+    - name: Generate launcher icons
+      run: flutter pub run flutter_launcher_icons:main
+    
+    - name: Generate native splash
+      run: flutter pub run flutter_native_splash:create
+    
+    - name: Run tests
+      run: flutter test
+    
+    - name: Build APK
+      run: flutter build apk --release --verbose
+    
+    # Skip iOS build on Ubuntu (requires macOS)
+    # - name: Build iOS (if needed)
+    #   run: flutter build ios --release --no-codesign
+    #   if: runner.os == 'macOS'
+    
+    - name: Build Web
+      run: flutter build web --release
+    
+    - name: Upload APK artifact
+      uses: actions/upload-artifact@v3
+      with:
+        name: release-apk
+        path: build/app/outputs/flutter-apk/app-release.apk
+    
+    - name: Upload Web artifact
+      uses: actions/upload-artifact@v3
+      with:
+        name: web-build
+        path: build/web/
+
+  # Optional: Build for iOS (requires macOS runner)
+  build-ios:
+    runs-on: macos-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'  # Only on main branch pushes
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Setup Flutter
+      uses: subosito/flutter-action@v2
+      with:
+        flutter-version: '3.24.0'
+        channel: 'stable'
+    
+    - name: Create assets directory
+      run: mkdir -p assets
+    
+    - name: Create dummy icon (if not exists)
+      run: |
+        if [ ! -f assets/icon.png ]; then
+          echo "Creating dummy icon file for build process"
+          echo "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==" | base64 -d > assets/icon.png
+        fi
+    
+    - name: Install dependencies
+      run: flutter pub get
+    
+    - name: Generate launcher icons
+      run: flutter pub run flutter_launcher_icons:main
+    
+    - name: Generate native splash
+      run: flutter pub run flutter_native_splash:create
+    
+    - name: Build iOS (no codesign)
+      run: flutter build ios --release --no-codesign
+    
+    - name: Upload iOS artifact
+      uses: actions/upload-artifact@v3
+      with:
+        name: ios-build
+        path: build/ios/iphoneos/
+    needs: build
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    
+    steps:
+    - name: Download web artifact
+      uses: actions/download-artifact@v3
+      with:
+        name: web-build
+        path: ./web
+    
+    - name: Deploy to GitHub Pages
+      uses: peaceiris/actions-gh-pages@v3
+      with:
+        github_token: ${{ secrets.GITHUB_TOKEN }}
+        publish_dir: ./web
